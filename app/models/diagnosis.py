@@ -1,7 +1,5 @@
 from datetime import datetime
-
 from app import db
-
 
 class Diagnosis(db.Model):
     __tablename__ = "diagnoses"

@@ -9,8 +9,11 @@ dashboard_bp = Blueprint('dashboard', __name__)
 @login_required
 def index():
     user_id = session.get('user_id')
+    user_name = session.get('user_name', 'User')
+
     recent_diagnoses = Diagnosis.query.filter_by(user_id=user_id).order_by(Diagnosis.created_at.desc()).limit(5).all()
-    return render_template('dashboard.html', history=recent_diagnoses)
+    
+    return render_template('dashboard.html', name=user_name, history=recent_diagnoses)
 
 @dashboard_bp.route('/api/diagnose', methods=['POST'])
 @login_required
@@ -24,24 +27,20 @@ def diagnose():
         return jsonify({"status": "error", "message": "Please enter both crop name and problem."}), 400
 
     try:
-        # Get existing crop or create new record dynamically
         crop = Crop.query.filter(Crop.name.ilike(crop_name)).first()
         if not crop:
             crop = Crop(name=crop_name.title())
             db.session.add(crop)
             db.session.flush()
 
-        # Get existing problem or create new record dynamically
         problem = CropProblem.query.filter_by(crop_id=crop.id).filter(CropProblem.name.ilike(problem_name)).first()
         if not problem:
             problem = CropProblem(crop_id=crop.id, name=problem_name.title())
             db.session.add(problem)
             db.session.flush()
 
-        # Generate advice using Gemini API
         ai_advice = generate_agricultural_advice(crop.name, problem.name, additional_info)
 
-        # Save diagnosis history
         diagnosis = Diagnosis(
             user_id=session.get('user_id'),
             crop_id=crop.id,

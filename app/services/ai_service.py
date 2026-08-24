@@ -1,4 +1,5 @@
 import os
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -32,12 +33,36 @@ Provide concise advice in exactly these three sections:
 Use practical, easy-to-understand language.
 """
 
-    response = client.models.generate_content(
-        model="gemini-3.6-flash",
-        contents=prompt,
-    )
+    max_retries = 3
+    delay = 2
 
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty response.")
+    for attempt in range(max_retries):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.6-flash",
+                contents=prompt,
+            )
 
-    return response.text
+            if not response.text:
+                raise RuntimeError("Gemini returned an empty response.")
+
+            return response.text
+
+        except Exception as e:
+            error_text = str(e)
+
+            # Retry temporary Google 503 errors.
+            if "503" in error_text or "UNAVAILABLE" in error_text:
+                if attempt < max_retries - 1:
+                    time.sleep(delay)
+                    delay *= 2
+                    continue
+
+                raise RuntimeError(
+                    "Gemini is temporarily experiencing high demand. "
+                    "Please try again in a few moments."
+                ) from e
+
+            # Do not hide authentication, location, quota,
+            # invalid-model, or other permanent errors.
+            raise

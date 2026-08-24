@@ -4,73 +4,112 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AgriHelp AI - Dashboard</title>
-    <!-- UPDATE THIS LINE BELOW WITH ?v=2 -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
-<body class="dashboard-body">
+<body class="page-dashboard">
 
     <nav class="navbar">
-        <div class="nav-brand">🌱 AgriHelp AI</div>
-        <div class="nav-user">
-            <span>Welcome, <strong>{{ session['user_name'] }}</strong></span>
-            <a href="{{ url_for('auth.logout') }}" class="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        <div class="nav-brand">
+            <i class="fa-solid fa-leaf"></i> 
+            <span>AgriHelp AI</span>
+        </div>
+        <div class="user-info">
+            <span class="user-greeting">Welcome, <strong>{{ name }}</strong></span>
+            <a href="{{ url_for('auth.logout') }}" class="btn-logout">
+                <i class="fa-solid fa-right-from-bracket"></i> Logout
+            </a>
         </div>
     </nav>
 
     <div class="dashboard-container">
-        <!-- DIAGNOSTIC FORM -->
-        <section class="card diagnostic-card">
-            <h2><i class="fa-solid fa-microscope"></i> Diagnose a Crop Problem</h2>
+        <!-- Diagnosis Query Card -->
+        <div class="card">
+            <h2><i class="fa-solid fa-stethoscope"></i> Diagnose a Crop Problem</h2>
             <form id="diagnosis-form">
                 <div class="form-group">
-                    <label for="crop-input">Crop Name:</label>
-                    <input type="text" id="crop-input" placeholder="e.g., Rice, Tomato, Wheat" required>
+                    <label for="crop_name">Crop Name</label>
+                    <input type="text" id="crop_name" placeholder="e.g., Rice, Tomato, Wheat" required>
                 </div>
-
                 <div class="form-group">
-                    <label for="problem-input">Identified Problem / Issue:</label>
-                    <input type="text" id="problem-input" placeholder="e.g., Brown spots, Leaf curl, Wilting" required>
+                    <label for="issue">Identified Problem / Issue</label>
+                    <input type="text" id="issue" placeholder="e.g., Brown spots, Leaf curl, Wilting" required>
                 </div>
-
                 <div class="form-group">
-                    <label for="additional-info">Additional Information / Symptoms:</label>
-                    <textarea id="additional-info" rows="3" placeholder="Describe symptoms (e.g., spots on lower leaves)"></textarea>
+                    <label for="symptoms">Additional Information / Symptoms</label>
+                    <textarea id="symptoms" placeholder="Describe symptoms (e.g., spots on lower leaves)"></textarea>
                 </div>
-
-                <button type="submit" id="submit-btn" class="btn-primary">
+                <button type="submit" class="btn-primary">
                     <i class="fa-solid fa-robot"></i> Get AI Advice
                 </button>
             </form>
+        </div>
 
-            <div id="loading" class="loading-spinner hidden">
-                <i class="fa-solid fa-spinner fa-spin"></i> Consulting AgriHelp AI...
-            </div>
-
-            <div id="ai-result" class="ai-result-box hidden"></div>
-        </section>
-
-        <!-- RECENT HISTORY -->
-        <section class="card history-card">
+        <!-- Recent Diagnoses History -->
+        <div class="card">
             <h2><i class="fa-solid fa-clock-rotate-left"></i> Recent Diagnoses</h2>
-            <div class="history-list">
+            <div id="history-container">
                 {% if history %}
                     {% for item in history %}
                         <div class="history-item">
-                            <div class="history-header">
-                                <strong>{{ item.crop.name }}</strong> — <em>{{ item.crop_problem.name if item.crop_problem else "General Issue" }}</em>
-                                <small>{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
-                            </div>
-                            <div class="history-content">{{ item.ai_response | truncate(150) }}</div>
+                            <!-- Fixed to match crop_problem relationship name -->
+                            <h4>{{ item.crop.name }} - {{ item.crop_problem.name }}</h4>
+                            <small>{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            <p>{{ item.ai_response[:100] }}...</p>
                         </div>
                     {% endfor %}
                 {% else %}
-                    <p class="empty-state">No diagnoses found. Start by submitting a query above!</p>
+                    <p class="history-empty">No diagnoses found. Start by submitting a query above!</p>
                 {% endif %}
             </div>
-        </section>
+        </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    <script>
+    document.getElementById('diagnosis-form').addEventListener('submit', async function(e) {
+        e.preventDefault(); 
+        console.log("Form submission intercepted successfully!");
+
+        const cropName = document.getElementById('crop_name').value.trim();
+        const problemName = document.getElementById('issue').value.trim();
+        const additionalInfo = document.getElementById('symptoms').value.trim();
+
+        const submitButton = this.querySelector('button[type="submit"]');
+        const originalButtonText = submitButton.innerHTML;
+
+        try {
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
+
+            const response = await fetch('/api/diagnose', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    crop_name: cropName,
+                    problem_name: problemName,
+                    additional_info: additionalInfo
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.status === 'success') {
+                alert("AI Advice: \n\n" + data.advice);
+                this.reset();
+                location.reload(); 
+            } else {
+                alert(data.message || 'Something went wrong.');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('An error occurred while connecting to the server.');
+        } finally {
+            submitButton.disabled = false;
+            submitButton.innerHTML = originalButtonText;
+        }
+    });
+    </script>
 </body>
 </html>

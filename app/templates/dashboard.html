@@ -6,6 +6,28 @@
     <title>AgriHelp AI - Dashboard</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Custom Scrollbar for Recent Diagnoses */
+        #history-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        #history-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        #history-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        #history-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .history-item:hover {
+            background-color: #f8fafc;
+            padding-left: 6px;
+            padding-right: 6px;
+        }
+    </style>
 </head>
 <body class="page-dashboard">
 
@@ -43,17 +65,26 @@
                     <i class="fa-solid fa-robot"></i> Get AI Advice
                 </button>
             </form>
+
+            <!-- Embedded Result Box -->
+            <div id="ai-result-card" style="display: none; margin-top: 2rem; padding: 1.5rem; background: #f0fdf4; border: 1px solid #10b981; border-radius: 12px;">
+                <h3 style="color: #059669; margin-bottom: 0.75rem; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-seedling"></i> AI Recommendation
+                </h3>
+                <div id="ai-advice-content" style="color: #1e293b; font-size: 0.925rem; line-height: 1.6; white-space: pre-line;"></div>
+            </div>
         </div>
 
-        <!-- Recent Diagnoses History -->
+        <!-- Recent Diagnoses History with Scroll Function -->
         <div class="card">
             <h2><i class="fa-solid fa-clock-rotate-left"></i> Recent Diagnoses</h2>
-            <div id="history-container">
+            
+            <!-- Scrollable Area Container -->
+            <div id="history-container" style="max-height: 380px; overflow-y: auto; padding-right: 0.5rem;">
                 {% if history %}
                     {% for item in history %}
-                        <div class="history-item">
-                            <!-- Fixed to match crop_problem relationship name -->
-                            <h4>{{ item.crop.name }} - {{ item.crop_problem.name }}</h4>
+                        <div class="history-item" onclick="showHistoryAdvice(this)" data-advice="{{ item.ai_response | e }}" style="cursor: pointer; padding: 0.75rem 0.25rem; border-bottom: 1px solid #f1f5f9; transition: all 0.15s ease;">
+                            <h4>{{ item.crop.name }} - {{ item.crop_problem.name }} <i class="fa-solid fa-chevron-right" style="font-size: 0.75rem; color: #94a3b8; float: right; margin-top: 4px;"></i></h4>
                             <small>{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
                             <p>{{ item.ai_response[:100] }}...</p>
                         </div>
@@ -66,9 +97,22 @@
     </div>
 
     <script>
+    // Function to display past advice when a history item is clicked
+    function showHistoryAdvice(element) {
+        const rawAdvice = element.getAttribute('data-advice');
+        const cleanAdvice = rawAdvice.replace(/\*\*/g, '');
+        
+        const resultCard = document.getElementById('ai-result-card');
+        const adviceContent = document.getElementById('ai-advice-content');
+
+        adviceContent.textContent = cleanAdvice;
+        resultCard.style.display = 'block';
+        
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     document.getElementById('diagnosis-form').addEventListener('submit', async function(e) {
         e.preventDefault(); 
-        console.log("Form submission intercepted successfully!");
 
         const cropName = document.getElementById('crop_name').value.trim();
         const problemName = document.getElementById('issue').value.trim();
@@ -76,10 +120,13 @@
 
         const submitButton = this.querySelector('button[type="submit"]');
         const originalButtonText = submitButton.innerHTML;
+        const resultCard = document.getElementById('ai-result-card');
+        const adviceContent = document.getElementById('ai-advice-content');
 
         try {
             submitButton.disabled = true;
             submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
+            resultCard.style.display = 'none';
 
             const response = await fetch('/api/diagnose', {
                 method: 'POST',
@@ -96,9 +143,11 @@
             const data = await response.json();
 
             if (response.ok && data.status === 'success') {
-                alert("AI Advice: \n\n" + data.advice);
-                this.reset();
-                location.reload(); 
+                let cleanAdvice = data.advice.replace(/\*\*/g, '');
+                
+                adviceContent.textContent = cleanAdvice;
+                resultCard.style.display = 'block';
+                resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             } else {
                 alert(data.message || 'Something went wrong.');
             }

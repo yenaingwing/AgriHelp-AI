@@ -1,0 +1,19 @@
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Flask / SQLite
+instance/
+*.db
+
+# VS Code
+.vscode/
+
+# Virtual environments
+venv/
+.venv/
